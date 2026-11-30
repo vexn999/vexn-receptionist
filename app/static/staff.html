@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEXN Staff</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --text:#e8e8ea; --muted:#9aa0aa; --accent:#7c5cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:960px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { font-size:18px; margin:0; } h1 span { color:var(--accent); }
+  form { display:flex; flex-wrap:wrap; gap:8px; }
+  select, input, button { font:inherit; border-radius:10px; border:1px solid #2c313c; background:var(--panel); color:var(--text); padding:10px 12px; }
+  input { min-width:0; flex:1 1 220px; }
+  button { background:var(--accent); border:none; cursor:pointer; font-weight:600; }
+  #status { color:var(--muted); font-size:14px; }
+  .card { background:var(--panel); border:1px solid #262a33; border-radius:14px; padding:12px 14px; }
+  .row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+  .type { font-weight:600; } .when { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:#262a33; margin-left:6px; }
+  .urgent { background:#7a1f1f; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:8px 0 0; font-size:14px; }
+  dt { color:var(--muted); } dd { margin:0; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span>VEXN</span> Staff: incoming requests</h1>
+    <a href="/" style="color:var(--muted)">Open the assistant</a>
+  </header>
+  <form id="form">
+    <select id="client" aria-label="Client"></select>
+    <input id="key" type="password" placeholder="Staff key" autocomplete="current-password" required>
+    <button type="submit">Load</button>
+  </form>
+  <div id="status">Enter the staff key to see quote requests, sign-ups and handoffs.</div>
+  <div id="list" style="display:flex; flex-direction:column; gap:10px"></div>
+</main>
+<script>
+  // Staff key is sent as the x-admin-key header; kept for this tab only.
+  const clientEl = document.getElementById("client");
+  const keyEl = document.getElementById("key");
+  const listEl = document.getElementById("list");
+  const statusEl = document.getElementById("status");
+  try { keyEl.value = sessionStorage.getItem("staffKey") || ""; } catch (e) {}
+
+  fetch("/clients").then(r => r.json()).then(clients => {
+    for (const c of clients) {
+      const o = document.createElement("option");
+      o.value = c.client_id; o.textContent = c.display_name;
+      clientEl.appendChild(o);
+    }
+  });
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  async function load() {
+    try { sessionStorage.setItem("staffKey", keyEl.value); } catch (e) {}
+    statusEl.textContent = "Loading…";
+    const res = await fetch("/clients/" + encodeURIComponent(clientEl.value) + "/records",
+                            { headers: { "x-admin-key": keyEl.value } });
+    listEl.textContent = "";
+    if (!res.ok) { statusEl.textContent = res.status === 403 ? "Wrong staff key." : "Couldn't load records."; return; }
+    const records = await res.json();
+    statusEl.textContent = records.length ? records.length + " most recent" : "Nothing yet.";
+    for (const r of records) {
+      const card = el("div", "card");
+      const row = el("div", "row");
+      const title = el("span", "type", r.type.replace(/_/g, " "));
+      if (r.data.urgent === "true") title.appendChild(el("span", "tag urgent", "URGENT"));
+      title.appendChild(el("span", "tag", "#" + r.id.slice(0, 8).toUpperCase()));
+      row.append(title, el("span", "when", new Date(r.created_at).toLocaleString("en-GB")));
+      const dl = el("dl");
+      for (const [k, v] of Object.entries(r.data)) {
+        if (k === "urgent") continue;
+        dl.append(el("dt", "", k.replace(/_/g, " ")), el("dd", "", v));
+      }
+      card.append(row, dl);
+      listEl.appendChild(card);
+    }
+  }
+  document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); load(); });
+</script>
+</body>
+</html>

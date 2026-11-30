@@ -42,8 +42,13 @@ class ChatResponse(BaseModel):
 
 def create_app(agent: Agent | None = None,
                clients: dict[str, ClientConfig] | None = None,
-               admin_key: str | None = None) -> FastAPI:
-    clients = clients if clients is not None else load_clients()
+               admin_key: str | None = None,
+               deployment: str | None = None,
+               info: dict | None = None) -> FastAPI:
+    deployment = deployment or os.getenv("DEPLOYMENT", "cloud")
+    if clients is None:
+        # A cloud instance never serves on-prem clients; "demo" serves everyone.
+        clients = load_clients(deployment=None if deployment == "demo" else deployment)
     admin_key = admin_key if admin_key is not None else os.getenv("ADMIN_KEY", "")
     state: dict = {"agent": agent}
 
@@ -66,14 +71,27 @@ def create_app(agent: Agent | None = None,
     def index():
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/staff", include_in_schema=False)
+    def staff():
+        return FileResponse(STATIC_DIR / "staff.html")
+
     @app.get("/health")
     def health():
         return {"status": "ok"}
 
+    @app.get("/info")
+    def deployment_info():
+        if info is not None:
+            return info
+        from app.factory import deployment_info as from_env
+
+        return from_env()
+
     @app.get("/clients")
     def list_clients():
         return [
-            {"client_id": c.client_id, "display_name": c.display_name, "bot_name": c.bot_name}
+            {"client_id": c.client_id, "display_name": c.display_name, "bot_name": c.bot_name,
+             "internal": c.internal, "deployment": c.deployment}
             for c in clients.values()
         ]
 

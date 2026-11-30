@@ -1,4 +1,5 @@
-"""Thin wrapper around a chat model deployed in Azure AI Foundry."""
+"""Thin wrapper around a chat model: Azure AI Foundry in the cloud, or any
+OpenAI-compatible server (Ollama, LM Studio, vLLM) running on-prem."""
 
 from __future__ import annotations
 
@@ -24,15 +25,12 @@ class LLM(Protocol):
     def complete(self, messages: list[dict], tools: list[dict]) -> LLMReply: ...
 
 
-class AzureOpenAILLM:
-    def __init__(self, endpoint: str, api_key: str, deployment: str,
-                 api_version: str = "2025-04-01-preview", temperature: float | None = None):
-        from openai import AzureOpenAI
+class ChatCompletionsLLM:
+    """Any client exposing the OpenAI chat-completions API."""
 
-        self._client = AzureOpenAI(
-            azure_endpoint=endpoint, api_key=api_key, api_version=api_version
-        )
-        self._deployment = deployment
+    def __init__(self, client, model: str, temperature: float | None = None):
+        self._client = client
+        self._deployment = model
         self._temperature = temperature
 
     def complete(self, messages, tools):
@@ -53,3 +51,27 @@ class AzureOpenAILLM:
                 args = {}
             calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
         return LLMReply(content=message.content, tool_calls=calls)
+
+
+class AzureOpenAILLM(ChatCompletionsLLM):
+    def __init__(self, endpoint: str, api_key: str, deployment: str,
+                 api_version: str = "2025-04-01-preview", temperature: float | None = None):
+        from openai import AzureOpenAI
+
+        super().__init__(
+            AzureOpenAI(azure_endpoint=endpoint, api_key=api_key, api_version=api_version),
+            deployment, temperature,
+        )
+
+
+class OpenAICompatibleLLM(ChatCompletionsLLM):
+    """A model served on the client's own hardware, e.g. Ollama at
+    http://localhost:11434/v1. Nothing leaves the building."""
+
+    def __init__(self, base_url: str, model: str, api_key: str | None = None,
+                 temperature: float | None = None):
+        from openai import OpenAI
+
+        # Local servers usually ignore the key, but the client library requires one.
+        super().__init__(OpenAI(base_url=base_url, api_key=api_key or "not-needed"),
+                         model, temperature)

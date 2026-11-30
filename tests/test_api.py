@@ -12,7 +12,7 @@ def test_health_and_client_list():
     api = client_for()
     assert api.get("/health").json() == {"status": "ok"}
     ids = {c["client_id"] for c in api.get("/clients").json()}
-    assert ids == {"northstar", "birchcare"}
+    assert ids == {"northstar"}  # cloud by default: internal clients never listed
 
 
 def test_chat_returns_reply_and_conversation_id():

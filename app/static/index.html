@@ -20,7 +20,12 @@
   .meta { font-size:12px; color:var(--muted); margin-top:6px; }
   .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; margin:4px 4px 0 0; background:#262a33; }
   .ok { background:#1f4d36; } .fail { background:#5a2a2a; } .urgent { background:#7a1f1f; }
-  form { display:flex; gap:8px; } form input { flex:1; }
+  form { display:flex; gap:8px; } form input { flex:1; min-width:0; }
+  #banner { font-size:13px; line-height:1.4; color:var(--muted); background:var(--panel); border:1px solid #262a33; border-radius:10px; padding:8px 12px; }
+  #banner:empty { display:none; }
+  #banner b { color:var(--text); }
+  body.embed header, body.embed #banner { display:none; }
+  body.embed main { height:100vh; padding:8px; }
 </style>
 </head>
 <body>
@@ -29,6 +34,7 @@
     <h1><span>VEXN</span> Receptionist</h1>
     <select id="client" aria-label="Client"></select>
   </header>
+  <div id="banner"></div>
   <div id="log" aria-live="polite"></div>
   <form id="form">
     <input id="input" placeholder="Ask a question…" autocomplete="off" required maxlength="2000">
@@ -39,7 +45,32 @@
   const logEl = document.getElementById("log");
   const clientEl = document.getElementById("client");
   const input = document.getElementById("input");
-  let history = [], conversationId = null;
+  const bannerEl = document.getElementById("banner");
+  const params = new URLSearchParams(location.search);
+  // Embed mode for a client's website: <iframe src="/?client=northstar&embed=1">
+  if (params.get("embed") === "1") document.body.classList.add("embed");
+  let history = [], conversationId = null, clients = [], info = {};
+
+  function current() { return clients.find(c => c.client_id === clientEl.value) || {}; }
+
+  function renderBanner() {
+    const c = current();
+    bannerEl.textContent = "";
+    const line = (label, text) => {
+      const div = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = label;
+      div.append(b, " " + text);
+      bannerEl.appendChild(div);
+    };
+    if (info.deployment === "on-prem") {
+      line("🔒 On-prem.", "Documents and records: " + info.data_location + ". Model: " + info.model + ".");
+      if (info.model_note) line("Note:", info.model_note);
+    } else if (c.internal) {
+      line("🔒 Internal staff assistant.", "This is a demo copy on Azure with SAMPLE documents. In production it runs on-prem on " + c.display_name + "'s own server and is never on their website.");
+    } else if (c.client_id) {
+      line("🌐 Public website assistant.", "Runs on Azure (UK South). Staff see requests at /staff.");
+    }
+  }
 
   function add(role, text, extra) {
     const div = document.createElement("div");
@@ -52,15 +83,24 @@
 
   function reset() {
     history = []; conversationId = null; logEl.textContent = "";
-    add("bot", "Hi! I'm the " + clientEl.selectedOptions[0].textContent + ". How can I help?");
+    const c = current();
+    add("bot", c.internal
+      ? "Hi! I'm the " + c.bot_name + ". Ask me about policies, procedures or inspections. Please don't enter any details about a child."
+      : "Hi! I'm the " + c.bot_name + ". How can I help?");
+    renderBanner();
   }
 
-  fetch("/clients").then(r => r.json()).then(clients => {
+  Promise.all([
+    fetch("/clients").then(r => r.json()),
+    fetch("/info").then(r => r.json()).catch(() => ({})),
+  ]).then(([list, i]) => {
+    clients = list; info = i;
     for (const c of clients) {
       const o = document.createElement("option");
       o.value = c.client_id; o.textContent = c.bot_name;
       clientEl.appendChild(o);
     }
+    if (clients.some(c => c.client_id === params.get("client"))) clientEl.value = params.get("client");
     reset();
   });
   clientEl.addEventListener("change", reset);

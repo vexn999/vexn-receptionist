@@ -19,6 +19,11 @@ _SAFEGUARDING_PATTERNS = [
     r"\b(gone|went|is|are|has been) missing\b",
     r"\b(hurt|hurting|hit|hits|hitting|beat|beats|beating) (me|him|her|them)\b",
     r"\bunsafe\b",
+    # Passive phrasing: "is being hurt", "got hit", "been groomed"
+    r"\b(being|been|getting|got|gets) (hurt|harmed|hit|beaten|attacked|bullied|groomed|touched|abused)\b",
+    r"\bgroom(ed|ing)\b",
+    r"\btouch(ed|es|ing) (me|him|her|them)\b",
+    r"\bworried (about )?(a|the|my|this|that|one) (child|kid|boy|girl|young person)",
 ]
 _SAFEGUARDING_RE = re.compile("|".join(_SAFEGUARDING_PATTERNS), re.IGNORECASE)
 

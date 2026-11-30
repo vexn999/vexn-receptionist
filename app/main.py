@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -102,4 +103,5 @@ def create_app(agent: Agent | None = None,
     return app
 
 
+load_dotenv()  # before create_app() so ADMIN_KEY from .env is seen
 app = create_app()

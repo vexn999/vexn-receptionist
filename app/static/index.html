@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEXN Receptionist</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --text:#e8e8ea; --muted:#9aa0aa; --accent:#7c5cff; --user:#2a2f3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; }
+  main { width:100%; max-width:720px; height:100vh; display:flex; flex-direction:column; padding:16px; gap:12px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { font-size:18px; margin:0; } h1 span { color:var(--accent); }
+  select, input, button { font:inherit; border-radius:10px; border:1px solid #2c313c; background:var(--panel); color:var(--text); padding:10px 12px; }
+  button { background:var(--accent); border:none; cursor:pointer; font-weight:600; }
+  #log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px; }
+  .msg { max-width:85%; padding:10px 14px; border-radius:14px; line-height:1.45; white-space:pre-wrap; }
+  .user { align-self:flex-end; background:var(--user); }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid #262a33; }
+  .meta { font-size:12px; color:var(--muted); margin-top:6px; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; margin:4px 4px 0 0; background:#262a33; }
+  .ok { background:#1f4d36; } .fail { background:#5a2a2a; } .urgent { background:#7a1f1f; }
+  form { display:flex; gap:8px; } form input { flex:1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span>VEXN</span> Receptionist</h1>
+    <select id="client" aria-label="Client"></select>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input id="input" placeholder="Ask a question…" autocomplete="off" required maxlength="2000">
+    <button type="submit">Send</button>
+  </form>
+</main>
+<script>
+  const logEl = document.getElementById("log");
+  const clientEl = document.getElementById("client");
+  const input = document.getElementById("input");
+  let history = [], conversationId = null;
+
+  function add(role, text, extra) {
+    const div = document.createElement("div");
+    div.className = "msg " + role;
+    div.textContent = text;
+    if (extra) div.appendChild(extra);
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function reset() {
+    history = []; conversationId = null; logEl.textContent = "";
+    add("bot", "Hi! I'm the " + clientEl.selectedOptions[0].textContent + ". How can I help?");
+  }
+
+  fetch("/clients").then(r => r.json()).then(clients => {
+    for (const c of clients) {
+      const o = document.createElement("option");
+      o.value = c.client_id; o.textContent = c.bot_name;
+      clientEl.appendChild(o);
+    }
+    reset();
+  });
+  clientEl.addEventListener("change", reset);
+
+  document.getElementById("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+    input.value = "";
+    add("user", message);
+    try {
+      const res = await fetch("/chat/" + encodeURIComponent(clientEl.value), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, history, conversation_id: conversationId }),
+      });
+      if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+      const data = await res.json();
+      conversationId = data.conversation_id;
+      history.push({ role: "user", content: message }, { role: "assistant", content: data.reply });
+      history = history.slice(-20);
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      for (const s of data.sources) {
+        const t = document.createElement("span"); t.className = "tag"; t.textContent = "📄 " + s; meta.appendChild(t);
+      }
+      for (const a of data.actions) {
+        const t = document.createElement("span");
+        t.className = "tag " + (a.urgent ? "urgent" : a.ok ? "ok" : "fail");
+        t.textContent = (a.ok ? "✓ " : "✗ ") + a.name + (a.reference ? " #" + a.reference : "");
+        meta.appendChild(t);
+      }
+      add("bot", data.reply, meta.childNodes.length ? meta : null);
+    } catch (err) {
+      add("bot", "Error: " + err.message);
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+openai>=1.50
+azure-search-documents>=11.5
+azure-cosmos>=4.7
+pyyaml>=6.0
+python-dotenv>=1.0

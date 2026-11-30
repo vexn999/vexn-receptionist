@@ -121,7 +121,25 @@ async def scene_birchcare(page: Page, tl: Timeline) -> None:
               "Safeguarding: caught by code before the AI, flagged urgent, no details saved")
 
 
-SCENES = {"northstar": scene_northstar, "staff": scene_staff, "birchcare": scene_birchcare}
+async def scene_northstar_unknown(page: Page, tl: Timeline) -> None:
+    await page.goto(f"{LIVE}/?client=northstar")
+    await page.wait_for_selector(".msg.bot")
+    await hold(page, tl, 1.0, "Not in the documents? It says so, instead of guessing")
+    await ask(page, tl, "What time does your office open on Saturdays?",
+              "Not in the documents? It says so, instead of guessing")
+
+
+async def scene_github_ci(page: Page, tl: Timeline) -> None:
+    await page.goto("https://github.com/vexn999/vexn-receptionist/actions", wait_until="networkidle")
+    await hold(page, tl, 1.6, "Tests and a Docker build run on every push")
+    start = tl.now()
+    await page.mouse.wheel(0, 260)
+    await page.wait_for_timeout(1800)
+    tl.add("hold", start, tl.now(), "Tests and a Docker build run on every push")
+
+
+SCENES = {"northstar": scene_northstar, "staff": scene_staff, "birchcare": scene_birchcare,
+          "northstar_unknown": scene_northstar_unknown, "github_ci": scene_github_ci}
 
 
 async def record(name: str) -> None:

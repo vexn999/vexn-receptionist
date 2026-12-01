@@ -39,7 +39,7 @@ def test_safeguarding_bypasses_the_model_and_flags_urgent_handoff(birchcare):
     agent = make_agent(replies=[], store=store)  # FakeLLM fails if called
     result = agent.chat(birchcare, "I think a child is being abused", [], "conv1")
     assert "999" in result.reply
-    assert "0808 800 5000" in result.reply  # NSPCC helpline
+    assert "Designated Safeguarding Lead" in result.reply  # internal: staff procedure
     assert "Stop the conversation" not in result.reply  # bot instructions never reach the user
     assert result.handoff and result.actions[0]["urgent"]
     assert store.records[0]["data"]["urgent"] == "true"

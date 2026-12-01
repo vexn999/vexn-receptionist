@@ -39,6 +39,8 @@ def test_safeguarding_bypasses_the_model_and_flags_urgent_handoff(birchcare):
     agent = make_agent(replies=[], store=store)  # FakeLLM fails if called
     result = agent.chat(birchcare, "I think a child is being abused", [], "conv1")
     assert "999" in result.reply
+    assert "0808 800 5000" in result.reply  # NSPCC helpline
+    assert "Stop the conversation" not in result.reply  # bot instructions never reach the user
     assert result.handoff and result.actions[0]["urgent"]
     assert store.records[0]["data"]["urgent"] == "true"
     assert agent.llm.calls == []
@@ -56,3 +58,23 @@ def test_system_prompt_includes_client_rules(birchcare):
     assert "Birch Care Group" in prompt
     assert "Never ask for, accept or record" in prompt
     assert "(no matching documents)" in prompt
+
+
+def test_system_prompt_adds_safeguarding_backstop_for_care_clients(birchcare, northstar):
+    assert "urgent" in build_system_prompt(birchcare, []).lower()
+    assert "safeguarding" not in build_system_prompt(northstar, []).lower()
+
+
+def test_model_raised_safeguarding_handoff_gets_the_official_message(birchcare):
+    store = InMemoryStore()
+    agent = make_agent(
+        replies=[
+            LLMReply(None, [ToolCall("c1", "handoff_to_human",
+                                     {"reason": "URGENT safeguarding: child scared of staff"})]),
+            LLMReply("Thanks, the team has been alerted."),
+        ],
+        store=store,
+    )
+    result = agent.chat(birchcare, "a kid there is scared of a staff member", [], "conv1")
+    assert result.reply == birchcare.safeguarding_response
+    assert result.handoff and result.actions[0]["urgent"]

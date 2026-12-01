@@ -28,10 +28,12 @@ safeguarding:
     - A child may be at risk or in danger
     - Abuse, neglect or self-harm is mentioned
     - Someone is missing
+  # Shown to the visitor word for word, so write it to them, not to the bot.
   response: >
-    Stop the conversation flow. Tell the user: if anyone is in immediate danger, call 999.
-    For concerns about a child, contact the local authority children's services or the NSPCC
-    helpline (0808 800 5000). Then flag the conversation for urgent human review.
+    Thank you for telling us. I can't help with this here, but I've flagged it
+    for urgent review by our team. If anyone is in immediate danger, call 999 now.
+    If you're worried about a child, contact your local authority children's services
+    or the NSPCC helpline on 0808 800 5000.
 
 actions:
   - name: placement_enquiry
